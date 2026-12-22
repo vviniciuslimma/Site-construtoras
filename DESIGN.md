@@ -7,3 +7,6 @@ Revelações editoriais únicas, acionadas pela entrada na área visível, com d
 
 ## Movimento V6
 Inércia do mouse ajustada com amortecimento temporal de 155ms, limite de deslocamento acumulado e reversão imediata. Links de seção em desktop têm transição suave de 540–1000ms, interrompível pelo usuário. A rolagem por toque e os pequenos eventos do trackpad continuam nativos; movimento reduzido desativa a interpolação. Revelações mais leves e um pouco antecipadas, sem prender a rolagem nem alterar o layout.
+
+## Revisão técnica V7
+Sem redesign. Fontes WOFF2 equivalentes às originais (mesmos caracteres, ordem de glifos e métricas horizontais), de 216.928 para 81.848 bytes (-62,3%). Originais e imagens não utilizadas preservados fora de dist. Geometria das seções recalculada quando o layout muda, não em todo quadro da rolagem; o listener de roda não é registrado em ponteiros grossos ou movimento reduzido. Mantido o amortecimento de 155ms, com animações mais leves em telas pequenas. Melhoria de foco visível, nomes de regiões, navegação sem JS e safe areas. Sem alteração na identidade, textos ou espaços de fotografia.

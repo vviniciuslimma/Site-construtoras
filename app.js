@@ -2,6 +2,24 @@ const button = document.querySelector('#menu-toggle');
 const nav = document.querySelector('#navigation');
 const header = document.querySelector('.site-header');
 const desktop = matchMedia('(min-width:901px)');
+const navLinks = [...nav.querySelectorAll('a[href^="#"]')];
+const sections = navLinks.map(link => document.querySelector(link.hash));
+// Cache geometry. Only remeasure after layout changes, never once per section on every scroll frame.
+let geometryDirty = true;
+const geometry = {max:0, marker:0, headerHeight:0, tops:[]};
+function measureGeometry() {
+  const y = window.scrollY;
+  geometry.max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  geometry.headerHeight = header.offsetHeight;
+  geometry.marker = geometry.headerHeight + Math.min(innerHeight * .28,220);
+  geometry.tops = sections.map(section => section ? section.getBoundingClientRect().top + y : Infinity);
+  geometryDirty = false;
+}
+function maxScroll() {
+  if (geometryDirty) measureGeometry();
+  return geometry.max;
+}
+measureGeometry();
 
 function isOpen() {
   return button.getAttribute('aria-expanded') === 'true';
@@ -44,9 +62,9 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const precise = matchMedia('(hover: hover) and (pointer: fine)');
 let frame = 0, destination = 0, current = 0, previousTime = 0;
 let scrollMode = '', anchorStart = 0, anchorTime = 0, anchorDuration = 0;
-const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - innerHeight);
 const clampScroll = value => Math.max(0, Math.min(maxScroll(), value));
 function cancelInertia() {
+  if (!frame && !scrollMode) return;
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
   scrollMode = '';
@@ -81,7 +99,7 @@ function tick(time) {
   window.scrollTo(0,current);
   frame = requestAnimationFrame(tick);
 }
-window.addEventListener('wheel', event => {
+function handleWheel(event) {
   if (motion.matches || !precise.matches || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
       Math.abs(event.deltaX) > 0 || !event.cancelable || event.target.closest?.('nav.open, input, textarea, select, [contenteditable]')) {
     cancelInertia(); return;
@@ -101,7 +119,13 @@ window.addEventListener('wheel', event => {
   const maxLead = Math.min(760, Math.max(320, innerHeight * .9));
   destination = clampScroll(current + Math.max(-maxLead,Math.min(maxLead,destination - current + delta)));
   if (!frame) frame = requestAnimationFrame(tick);
-}, {passive:false});
+}
+function configureWheel() {
+  window.removeEventListener('wheel',handleWheel);
+  cancelInertia();
+  if (precise.matches && !motion.matches) window.addEventListener('wheel',handleWheel,{passive:false});
+}
+configureWheel();
 
 // Desktop section links use one controlled transition, not scroll snapping.
 document.addEventListener('click', event => {
@@ -128,8 +152,8 @@ document.addEventListener('click', event => {
   frame = requestAnimationFrame(tick);
 });
 ['keydown','touchstart','pointerdown','hashchange','popstate','resize','pagehide'].forEach(name => window.addEventListener(name,cancelInertia,{passive:true}));
-motion.addEventListener('change',cancelInertia);
-precise.addEventListener('change',cancelInertia);
+motion.addEventListener('change',configureWheel);
+precise.addEventListener('change',configureWheel);
 
 // Editorial motion: one-time, lightweight reveals; content stays visible without JavaScript.
 const revealGroups = [
@@ -146,7 +170,7 @@ function animateIn(element, delay = 0, distance = 18) {
   if (motion.matches || !element.animate || element.contains(document.activeElement)) return;
   const animation = element.animate(
     [{opacity:.58, transform:`translateY(${distance}px)`}, {opacity:1, transform:'translateY(0)'}],
-    {duration:precise.matches ? 790 : 480, delay, easing:ease, fill:'backwards'}
+    {duration:precise.matches && innerWidth > 650 ? 790 : 480, delay, easing:ease, fill:'backwards'}
   );
   running.set(element, animation);
   const cleanup = () => { if (running.get(element) === animation) running.delete(element); };
@@ -172,7 +196,7 @@ function initReveals() {
       revealObserver.unobserve(entry.target);
       entry.target.dataset.motionSeen = 'true';
       // Don't replay when revisiting or arriving from the bottom of the page.
-      if (entry.boundingClientRect.top >= header.offsetHeight) {
+      if (entry.boundingClientRect.top >= geometry.headerHeight) {
         animateIn(entry.target, compact ? 0 : targets.get(entry.target), compact ? 8 : 19);
       }
     }
@@ -196,21 +220,22 @@ document.addEventListener('focusin', event => {
 motion.addEventListener('change', initReveals);
 initReveals();
 
-// A small reading-progress line and contextual navigation, without scroll locking.
-const navLinks = [...nav.querySelectorAll('a[href^="#"]')];
-const sections = navLinks.map(link => document.querySelector(link.hash));
+// Reading progress and active section: keep per-frame work to arithmetic and changed values.
 let navigationFrame = 0;
-let currentSection = -2;
+let currentSection = -2, lastProgress = -1;
 function updateNavigation() {
   navigationFrame = 0;
-  const limit = document.documentElement.scrollHeight - innerHeight;
-  header.style.setProperty('--reading-progress', String(limit > 0 ? Math.max(0,Math.min(1,scrollY / limit)) : 0));
-  const marker = header.offsetHeight + Math.min(innerHeight * .28, 220);
+  if (geometryDirty) measureGeometry();
+  const y = window.scrollY;
+  const progress = geometry.max > 0 ? Math.max(0,Math.min(1,y / geometry.max)) : 0;
+  const rounded = Math.round(progress * 2000) / 2000;
+  const marker = y + geometry.marker;
   let active = -1;
-  sections.forEach((section,index) => {
-    if (section && section.getBoundingClientRect().top <= marker) active = index;
-  });
-  // The process section belongs to the journey between portfolio and contact.
+  geometry.tops.forEach((top,index) => { if (top <= marker) active = index; });
+  if (rounded !== lastProgress) {
+    header.style.setProperty('--reading-progress',String(rounded));
+    lastProgress = rounded;
+  }
   if (active !== currentSection) {
     navLinks.forEach((link,index) => {
       if (index === active) link.setAttribute('aria-current','location');
@@ -222,9 +247,24 @@ function updateNavigation() {
 function queueNavigation() {
   if (!navigationFrame) navigationFrame = requestAnimationFrame(updateNavigation);
 }
+function invalidateGeometry() {
+  geometryDirty = true;
+  queueNavigation();
+}
 window.addEventListener('scroll',queueNavigation,{passive:true});
-window.addEventListener('resize',queueNavigation,{passive:true});
-window.addEventListener('load',queueNavigation,{once:true});
-document.fonts?.ready.then(queueNavigation);
-document.querySelectorAll('.service-list details').forEach(detail => detail.addEventListener('toggle',queueNavigation));
+window.addEventListener('resize',invalidateGeometry,{passive:true});
+window.addEventListener('load',invalidateGeometry,{once:true});
+window.addEventListener('pageshow',invalidateGeometry);
+document.fonts?.ready.then(invalidateGeometry);
+document.querySelectorAll('.service-list details').forEach(detail => detail.addEventListener('toggle',invalidateGeometry));
+if ('ResizeObserver' in window) {
+  const layoutObserver = new ResizeObserver(invalidateGeometry);
+  layoutObserver.observe(document.querySelector('main'));
+  layoutObserver.observe(header);
+  layoutObserver.observe(document.querySelector('footer'));
+}
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) { cancelInertia(); stopReveals(); }
+  else { invalidateGeometry(); initReveals(); }
+});
 updateNavigation();
