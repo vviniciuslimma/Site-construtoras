@@ -1,17 +1,9 @@
-# Direção visual — Pavão Engenharia & ODECAM (V2)
-Objetivo: apresentar a parceria e seus serviços, e levar visitantes a solicitar orçamento. Não inserir fotos até receber material oficial; manter cinco campos com “Local para inserir fotos”.
-## Sistema
-- Azul estrutural #102C43, azul técnico #2468A4, azul claro #B3E2F3, concreto #EDF2F5, branco #FFFFFF, texto #435665.
-- Space Grotesk Bold para títulos, DM Sans para texto; fontes locais OFL, fallback sans-serif.
-- Grelha consistente em até 1280px, 8px de base, alinhamento à esquerda; hero com área de fotografia em moldura de prancha técnica, sobre grade discreta. Composição desktop:
-  [ marcas                 menu     orçamento ]
-  [ título / texto / CTA    | foto em moldura ]
-  [ texto sobre nós       | foto             ]
-  [ serviços: três colunas com divisórias    ]
-  [ foto maior             | foto             ]
-  [                        | foto             ]
-  [ processo: três passos em linha           ]
-  [ contato / CTA          | canais           ]
-- Em telas estreitas, texto precede foto; menu colapsa; galeria em coluna.
-- O UI UX Pro Max recomendou hero dominante, CTA único principal, grelha geométrica minimalista e contraste; mantemos as cores institucionais em vez do laranja industrial sugerido. Para evitar um template genérico, o principal gesto visual é a moldura técnica do hero, sem badges decorativos, números em serviços ou efeitos de scroll em todas as seções.
-- Acessibilidade: foco visível, botões e links de navegação com tamanho confortável, movimento reduzido, âncoras com offset. Nenhum número de desempenho ou projeto real inventado.
+# Pavão Engenharia & ODECAM — V3
+Releitura autoral de três referências enviadas em 22/12/2026. Bravik: abertura ampla, foco na mensagem, transição para área escura. Capricorn: contraste de faixas, portfólio vertical expressivo e contato compacto. Terceira referência: serviços sobrepostos à abertura e alternância de módulos claros/escuros. Interpretação: manter duas marcas, cinco espaços de fotos, e conteúdo provisional sem números ou provas não confirmados.
+## Sistema visual
+- Noite #102B40, azul #2468A4, azul névoa #B3E2F3, concreto #E8EDF0, papel #F7F8F6, tinta #19354A.
+- Space Grotesk Bold nas manchetes, DM Sans no corpo. Fonte local e sem dependências.
+- Grelha editorial com abertura ampla e painel de fotografia à direita; régua de serviços branca em transição sobre o hero; apresentação em duas colunas; galeria escura com três grandes painéis; contato em faixa clara com divisor.
+- Layout desktop: [marcas / menu / CTA] [título grande / foto] [3 serviços sobre a transição] [foto / apresentação] [galeria escura em 3 colunas] [processo 3 passos] [contato / canais]. Tablet: grelha de 2 colunas quando couber; celular em coluna, CTA acessível.
+- A assinatura é a transição arquitetônica entre hero, serviços e galeria; nenhuma fotografia fictícia. A frase oficial mantém “etapa” uma única vez no corpo da página.
+- Movimento: inércia suave para roda física do mouse em desktop, sem interferir em toque ou teclado e respeitando movimento reduzido. Links mantêm âncoras nativas.
