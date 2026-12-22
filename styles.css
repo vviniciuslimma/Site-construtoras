@@ -20,3 +20,26 @@ h1,h2{line-height:.96}
 .hero-call:hover .round-link{background:white;color:var(--blue)}
 .hero-call:hover .hero-call-link{text-decoration:underline}
 @media(max-width:650px){.hero-side{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem}.hero-sub{max-width:32ch}.hero-side .text-link{max-width:none}.hero-heading{padding-bottom:1.2rem}}
+
+/* Motion language: restrained, precise, no layout shifts. */
+.site-header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--blue);transform:scaleX(var(--reading-progress,0));transform-origin:left center;pointer-events:none}
+.site-header nav a{position:relative;transition:color .24s ease}
+.site-header nav a::after{content:"";height:1px;position:absolute;left:0;right:0;bottom:5px;background:var(--blue);transform:scaleX(0);transform-origin:left;transition:transform .32s cubic-bezier(.22,1,.36,1)}
+.site-header nav a[aria-current="location"]{color:var(--blue)}
+.site-header nav a[aria-current="location"]::after,.site-header nav a:focus-visible::after{transform:scaleX(1)}
+.button,.hero-call,.round-link,.service-arrow,.text-link{transition:background-color .26s ease,color .26s ease,border-color .26s ease,transform .36s cubic-bezier(.22,1,.36,1)}
+.hero-call-link,.contact-copy .button{transition:background-color .26s ease,color .26s ease}
+@media(hover:hover) and (pointer:fine){
+  .site-header nav a:hover::after{transform:scaleX(1)}
+  .hero-call:hover .round-link{transform:translate(3px,-3px)}
+  .button:hover{transform:translateY(-2px)}
+  .button:active{transform:translateY(0)}
+  .text-link span{display:inline-block;transition:transform .34s cubic-bezier(.22,1,.36,1)}
+  .text-link:hover span{transform:translate(3px,-2px)}
+  .service-list summary:hover .service-arrow{transform:rotate(8deg)}
+}
+@keyframes service-content-in{from{opacity:.45;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.service-list details[open] p{animation:service-content-in .35s cubic-bezier(.22,1,.36,1) both}
+@keyframes mobile-menu-in{from{opacity:.5;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:900px){.site-header nav.open{animation:mobile-menu-in .25s cubic-bezier(.22,1,.36,1) both}.site-header nav a::after{display:none}}
+@media(prefers-reduced-motion:reduce){.site-header::after{display:none}.button:hover,.text-link:hover span,.hero-call:hover .round-link,.service-list summary:hover .service-arrow{transform:none}}
