@@ -39,23 +39,46 @@ desktop.addEventListener('change', () => {
   if (isOpen()) closeMenu();
 });
 
-// Mouse-wheel inertia: leave trackpads, touch, keyboard, and reduced-motion users native.
+// Refined desktop inertia; touch, trackpad, keyboard and reduced motion stay native.
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const precise = matchMedia('(pointer: fine)');
-let frame = 0, destination = 0, current = 0;
+const precise = matchMedia('(hover: hover) and (pointer: fine)');
+let frame = 0, destination = 0, current = 0, previousTime = 0;
+let scrollMode = '', anchorStart = 0, anchorTime = 0, anchorDuration = 0;
+const maxScroll = () => Math.max(0, document.documentElement.scrollHeight - innerHeight);
+const clampScroll = value => Math.max(0, Math.min(maxScroll(), value));
 function cancelInertia() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
+  scrollMode = '';
+  previousTime = 0;
   document.documentElement.style.scrollBehavior = '';
 }
-function tick() {
-  current += (destination - current) * .14;
-  if (Math.abs(destination - current) < .7) {
-    window.scrollTo(0, destination);
-    cancelInertia();
-    return;
+function beginScroll(mode) {
+  scrollMode = mode;
+  current = window.scrollY;
+  destination = current;
+  previousTime = 0;
+  document.documentElement.style.scrollBehavior = 'auto';
+}
+function tick(time) {
+  destination = clampScroll(destination);
+  if (scrollMode === 'anchor') {
+    if (!anchorTime) anchorTime = time;
+    const t = Math.min(1,(time - anchorTime) / anchorDuration);
+    // Quintic ease-in-out: gently accelerate, then settle at the section.
+    const eased = t < .5 ? 16 * t ** 5 : 1 - (-2 * t + 2) ** 5 / 2;
+    current = anchorStart + (destination - anchorStart) * eased;
+    if (t >= 1) { window.scrollTo(0,destination); cancelInertia(); return; }
+  } else {
+    // Time-normalized damping feels the same at 60Hz and 120Hz.
+    const dt = previousTime ? Math.min(50,time - previousTime) : 16.67;
+    previousTime = time;
+    current += (destination - current) * (1 - Math.exp(-dt / 155));
+    if (Math.abs(destination - current) < .85) {
+      window.scrollTo(0,destination); cancelInertia(); return;
+    }
   }
-  window.scrollTo(0, current);
+  window.scrollTo(0,current);
   frame = requestAnimationFrame(tick);
 }
 window.addEventListener('wheel', event => {
@@ -63,17 +86,50 @@ window.addEventListener('wheel', event => {
       Math.abs(event.deltaX) > 0 || !event.cancelable || event.target.closest?.('nav.open, input, textarea, select, [contenteditable]')) {
     cancelInertia(); return;
   }
-  // Discrete mouse wheels commonly use line mode or large integer increments.
+  // Small or fractional wheel events usually belong to a trackpad.
   const mouse = event.deltaMode === 1 || (event.deltaMode === 0 && Number.isInteger(event.deltaY) && Math.abs(event.deltaY) >= 80);
   if (!mouse) { cancelInertia(); return; }
+  if (!event.deltaY) return;
+  const delta = event.deltaMode === 1 ? event.deltaY * 36 : event.deltaY;
+  // Don't trap the wheel at the top or bottom of the document.
+  if (!frame && ((delta < 0 && scrollY <= 0) || (delta > 0 && scrollY >= maxScroll() - 1))) return;
   event.preventDefault();
-  if (!frame) { current = window.scrollY; destination = current; document.documentElement.style.scrollBehavior = 'auto'; }
-  const delta = event.deltaMode === 1 ? event.deltaY * 38 : event.deltaY;
-  destination = Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, destination + delta));
+  if (scrollMode === 'anchor') cancelInertia();
+  if (!frame) beginScroll('wheel');
+  // Reversing direction responds immediately; limit queued travel from rapid spins.
+  if ((destination - current) * delta < 0) destination = current;
+  const maxLead = Math.min(760, Math.max(320, innerHeight * .9));
+  destination = clampScroll(current + Math.max(-maxLead,Math.min(maxLead,destination - current + delta)));
   if (!frame) frame = requestAnimationFrame(tick);
 }, {passive:false});
-['keydown','touchstart','pointerdown','hashchange','resize'].forEach(name => window.addEventListener(name, cancelInertia, {passive:true}));
-motion.addEventListener('change', cancelInertia);
+
+// Desktop section links use one controlled transition, not scroll snapping.
+document.addEventListener('click', event => {
+  if (motion.matches || !precise.matches || event.defaultPrevented || event.button !== 0 ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest?.('a[href^="#"]:not(.skip)');
+  if (!link) return;
+  const hash = link.getAttribute('href');
+  const target = document.getElementById(hash.slice(1));
+  if (!target || hash === '#') return;
+  event.preventDefault();
+  cancelInertia();
+  const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || header.offsetHeight;
+  const top = hash === '#inicio' ? 0 : clampScroll(target.getBoundingClientRect().top + scrollY - offset);
+  if (location.hash !== hash) history.pushState(null,'',hash);
+  if (target.hasAttribute('tabindex')) target.focus({preventScroll:true});
+  const distance = Math.abs(top - scrollY);
+  if (distance < 2) { window.scrollTo(0,top); return; }
+  beginScroll('anchor');
+  anchorStart = current;
+  anchorTime = 0;
+  anchorDuration = Math.min(1000, Math.max(540, 480 + distance * .13));
+  destination = top;
+  frame = requestAnimationFrame(tick);
+});
+['keydown','touchstart','pointerdown','hashchange','popstate','resize','pagehide'].forEach(name => window.addEventListener(name,cancelInertia,{passive:true}));
+motion.addEventListener('change',cancelInertia);
+precise.addEventListener('change',cancelInertia);
 
 // Editorial motion: one-time, lightweight reveals; content stays visible without JavaScript.
 const revealGroups = [
@@ -89,8 +145,8 @@ const ease = 'cubic-bezier(.22,1,.36,1)';
 function animateIn(element, delay = 0, distance = 18) {
   if (motion.matches || !element.animate || element.contains(document.activeElement)) return;
   const animation = element.animate(
-    [{opacity:.42, transform:`translateY(${distance}px)`}, {opacity:1, transform:'translateY(0)'}],
-    {duration:720, delay, easing:ease, fill:'backwards'}
+    [{opacity:.58, transform:`translateY(${distance}px)`}, {opacity:1, transform:'translateY(0)'}],
+    {duration:precise.matches ? 790 : 480, delay, easing:ease, fill:'backwards'}
   );
   running.set(element, animation);
   const cleanup = () => { if (running.get(element) === animation) running.delete(element); };
@@ -117,10 +173,10 @@ function initReveals() {
       entry.target.dataset.motionSeen = 'true';
       // Don't replay when revisiting or arriving from the bottom of the page.
       if (entry.boundingClientRect.top >= header.offsetHeight) {
-        animateIn(entry.target, compact ? 0 : targets.get(entry.target), compact ? 12 : 22);
+        animateIn(entry.target, compact ? 0 : targets.get(entry.target), compact ? 8 : 19);
       }
     }
-  }, {rootMargin:'0px 0px -5% 0px',threshold:0});
+  }, {rootMargin:'0px 0px -1% 0px',threshold:0});
   for (const element of targets.keys()) {
     if (element.getBoundingClientRect().top > innerHeight - 12 && !element.dataset.motionSeen) {
       revealObserver.observe(element);
